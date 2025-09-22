@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Cricket Match Dashboard</title>
+  <title>Student Performance Dashboard</title>
+  <!-- Chart.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
-    :root{--bg:#0f1724;--card:#0b1220;--muted:#94a3b8;--accent:#facc15;--glass:rgba(255,255,255,0.03)}
+    :root{--bg:#0f1724;--card:#0b1220;--muted:#94a3b8;--accent:#60a5fa;--glass:rgba(255,255,255,0.03)}
     *{box-sizing:border-box}
     body{font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:0;background:linear-gradient(180deg,#071428 0%, #071b2b 100%);color:#e6eef8}
     .container{max-width:1200px;margin:28px auto;padding:20px}
@@ -20,8 +21,17 @@
     .col-8{grid-column:span 8}
     .col-12{grid-column:span 12}
     .small{font-size:13px;color:var(--muted)}
+    .search{padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    select,input[type=file]{padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    .kpi-row{display:flex;gap:12px}
+    .kpi{flex:1;padding:12px;border-radius:10px;background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));}
+    .kpi h3{margin:0;font-size:14px}
+    .kpi p{margin:8px 0 0;font-size:20px;font-weight:700}
     table{width:100%;border-collapse:collapse;margin-top:12px}
     th,td{padding:8px;text-align:left;border-bottom:1px solid rgba(255,255,255,0.03);font-size:13px}
+    .actions{display:flex;gap:8px}
+    button{cursor:pointer;padding:8px 10px;border-radius:8px;border:0;background:var(--accent);color:#04243a}
+    .muted-btn{background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,0.04)}
     footer{margin-top:18px;color:var(--muted);font-size:13px}
     @media (max-width:900px){.col-4,.col-6,.col-8{grid-column:span 12}}
   </style>
@@ -30,156 +40,205 @@
   <div class="container">
     <header>
       <div>
-        <h1>Cricket Match Dashboard</h1>
-        <div class="small">Live overview of team scores, wickets & player stats</div>
+        <h1>Student Performance Dashboard</h1>
+        <div class="small">Interactive view of scores, attendance & performance metrics</div>
       </div>
       <div class="controls">
-        <button id="loadSample">Load Sample Match</button>
-        <button id="clearData">Clear</button>
+        <input id="search" class="search" placeholder="Search student or roll..." />
+        <select id="classFilter">
+          <option value="all">All Classes</option>
+          <option value="10">Class 10</option>
+          <option value="11">Class 11</option>
+          <option value="12">Class 12</option>
+        </select>
+        <input id="csvFile" type="file" accept=".csv" />
+        <button id="exportBtn">Export CSV</button>
       </div>
     </header>
 
     <section class="grid">
       <div class="card col-4">
-        <div class="small">Match Summary</div>
-        <div style="margin-top:12px">
-          <p><b>Team A:</b> <span id="teamA_score">-</span></p>
-          <p><b>Team B:</b> <span id="teamB_score">-</span></p>
-          <p><b>Overs:</b> <span id="overs">-</span></p>
-          <p><b>Result:</b> <span id="result">-</span></p>
+        <div class="small">Summary</div>
+        <div class="kpi-row" style="margin-top:12px">
+          <div class="kpi">
+            <h3>Average Score</h3>
+            <p id="avgScore">-</p>
+          </div>
+          <div class="kpi">
+            <h3>Pass Rate</h3>
+            <p id="passRate">-</p>
+          </div>
+          <div class="kpi">
+            <h3>Avg Attendance</h3>
+            <p id="avgAttendance">-</p>
+          </div>
         </div>
+        <div style="margin-top:12px" class="small">Legend: Pass >= 40%</div>
       </div>
 
       <div class="card col-8">
-        <div class="small">Run Progression (Overs)</div>
-        <canvas id="runChart" height="120"></canvas>
+        <canvas id="scoreTrend" height="120"></canvas>
       </div>
 
       <div class="card col-6">
-        <div class="small">Wickets per Over</div>
-        <canvas id="wicketChart" height="220"></canvas>
+        <div class="small">Top Subjects (Average)</div>
+        <canvas id="subjectBar" height="220"></canvas>
       </div>
 
       <div class="card col-6">
-        <div class="small">Top Scorers</div>
-        <canvas id="scorerChart" height="220"></canvas>
+        <div class="small">Grade Distribution</div>
+        <canvas id="gradeDonut" height="220"></canvas>
       </div>
 
       <div class="card col-12">
-        <div class="small">Player Statistics</div>
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div class="small">Students</div>
+          <div class="actions">
+            <button id="addSample">Load Sample Data</button>
+            <button id="clearData" class="muted-btn">Clear</button>
+          </div>
+        </div>
         <div style="overflow:auto;margin-top:8px;max-height:360px">
-          <table id="playerTable">
+          <table id="studentTable">
             <thead>
-              <tr><th>Player</th><th>Team</th><th>Runs</th><th>Balls</th><th>Fours</th><th>Sixes</th><th>Strike Rate</th></tr>
+              <tr><th>Roll</th><th>Name</th><th>Class</th><th>Math</th><th>Science</th><th>English</th><th>Attendance %</th><th>Average</th></tr>
             </thead>
             <tbody></tbody>
           </table>
         </div>
       </div>
+
     </section>
 
-    <footer>Cricket Match Dashboard - Interactive statistics for analysis</footer>
+    <footer>Tip: Upload a CSV with columns: roll,name,class,math,science,english,attendance</footer>
   </div>
 
   <script>
-    let matchData = {};
+    // ---------- Sample Data & Utilities ----------
+    let students = [];
 
-    const sampleMatch = {
-      teamA:"India", teamB:"Australia", overs:20,
-      teamAScores:[6,12,25,35,50,62,74,90,105,120,130,145,150,160,165,175,182,190,198,205],
-      teamBScores:[5,15,30,40,55,68,82,97,112,125,138,152,167,175,183,190,197,202,210,215],
-      teamAWickets:[0,1,1,0,0,1,0,1,0,0,1,0,0,0,1,0,0,0,1,0],
-      teamBWickets:[0,0,1,0,1,0,1,0,0,1,0,0,1,0,0,1,0,0,0,1],
-      topScorers:[{name:"Virat Kohli",runs:78},{name:"Rohit Sharma",runs:54},{name:"Steve Smith",runs:65},{name:"David Warner",runs:70}],
-      players:[
-        {name:"Virat Kohli",team:"India",runs:78,balls:55,fours:6,sixes:2},
-        {name:"Rohit Sharma",team:"India",runs:54,balls:40,fours:4,sixes:3},
-        {name:"KL Rahul",team:"India",runs:30,balls:20,fours:3,sixes:1},
-        {name:"Steve Smith",team:"Australia",runs:65,balls:45,fours:5,sixes:2},
-        {name:"David Warner",team:"Australia",runs:70,balls:50,fours:8,sixes:1},
-        {name:"Maxwell",team:"Australia",runs:20,balls:15,fours:2,sixes:0}
-      ],
-      result:"Australia won by 5 runs"
-    };
+    const sample = [
+      {roll:'S001',name:'Aisha Khan',class:10,math:78,science:72,english:81,attendance:92},
+      {roll:'S002',name:'Rohit Patel',class:10,math:56,science:61,english:58,attendance:85},
+      {roll:'S003',name:'Neha Sharma',class:11,math:88,science:91,english:86,attendance:96},
+      {roll:'S004',name:'Vikram Rao',class:12,math:42,science:49,english:51,attendance:74},
+      {roll:'S005',name:'Priya Verma',class:11,math:95,science:92,english:94,attendance:98},
+      {roll:'S006',name:'Arjun S',class:12,math:35,science:30,english:40,attendance:68}
+    ];
 
-    // Compute strike rate
-    function computeSR(runs,balls){return (balls?((runs/balls)*100).toFixed(1):"0.0");}
+    function computeAverage(s){ return Math.round((s.math + s.science + s.english)/3); }
 
-    // KPIs
-    function updateSummary(data){
-      document.getElementById('teamA_score').innerText = data.teamA+" - "+data.teamAScores[data.overs-1]+"/"+data.teamAWickets.reduce((a,b)=>a+b,0);
-      document.getElementById('teamB_score').innerText = data.teamB+" - "+data.teamBScores[data.overs-1]+"/"+data.teamBWickets.reduce((a,b)=>a+b,0);
-      document.getElementById('overs').innerText = data.overs;
-      document.getElementById('result').innerText = data.result;
+    function updateKPIs(list){
+      if(!list.length){ document.getElementById('avgScore').innerText='-';document.getElementById('passRate').innerText='-';document.getElementById('avgAttendance').innerText='-';return}
+      const av = Math.round(list.reduce((a,b)=>a+computeAverage(b),0)/list.length);
+      const pass = Math.round(list.filter(s=>computeAverage(s)>=40).length / list.length * 100);
+      const att = Math.round(list.reduce((a,b)=>a+b.attendance,0)/list.length);
+      document.getElementById('avgScore').innerText = av + '%';
+      document.getElementById('passRate').innerText = pass + '%';
+      document.getElementById('avgAttendance').innerText = att + '%';
     }
 
-    // Table
-    function renderPlayers(players){
-      const tbody = document.querySelector('#playerTable tbody'); tbody.innerHTML="";
-      players.forEach(p=>{
-        const tr=document.createElement('tr');
-        tr.innerHTML = `<td>${p.name}</td><td>${p.team}</td><td>${p.runs}</td><td>${p.balls}</td><td>${p.fours}</td><td>${p.sixes}</td><td>${computeSR(p.runs,p.balls)}</td>`;
+    // ---------- Table & Filters ----------
+    function renderTable(list){
+      const tbody = document.querySelector('#studentTable tbody'); tbody.innerHTML = '';
+      list.forEach(s=>{
+        const avg = computeAverage(s);
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${s.roll}</td><td>${s.name}</td><td>${s.class}</td><td>${s.math}</td><td>${s.science}</td><td>${s.english}</td><td>${s.attendance}</td><td>${avg}</td>`;
         tbody.appendChild(tr);
       })
     }
 
-    // Charts
-    let runChart = new Chart(document.getElementById('runChart'),{
-      type:'line',
-      data:{labels:[],datasets:[{label:'Team A',data:[],borderColor:'#3b82f6',fill:false},{label:'Team B',data:[],borderColor:'#ef4444',fill:false}]},
-      options:{responsive:true,plugins:{legend:{position:'bottom'}},scales:{y:{beginAtZero:true}}}
-    });
+    // ---------- Charts ----------
+    const ctxTrend = document.getElementById('scoreTrend').getContext('2d');
+    const ctxSubject = document.getElementById('subjectBar').getContext('2d');
+    const ctxDonut = document.getElementById('gradeDonut').getContext('2d');
 
-    let wicketChart = new Chart(document.getElementById('wicketChart'),{
-      type:'bar',
-      data:{labels:[],datasets:[{label:'Team A Wickets',data:[],backgroundColor:'#3b82f6'},{label:'Team B Wickets',data:[],backgroundColor:'#ef4444'}]},
-      options:{responsive:true,plugins:{legend:{position:'bottom'}},scales:{y:{beginAtZero:true}}}
-    });
+    let trendChart = new Chart(ctxTrend, {type:'line',data:{labels:[],datasets:[{label:'Average Score',data:[],tension:0.3,fill:true}]},options:{plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,max:100}}}});
+    let subjectChart = new Chart(ctxSubject, {type:'bar',data:{labels:['Math','Science','English'],datasets:[{label:'Avg',data:[0,0,0]}]},options:{plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,max:100}}}});
+    let donutChart = new Chart(ctxDonut, {type:'doughnut',data:{labels:['A (80+)','B (60-79)','C (40-59)','D (<40)'],datasets:[{data:[0,0,0,0]}]},options:{plugins:{legend:{position:'right'}}}});
 
-    let scorerChart = new Chart(document.getElementById('scorerChart'),{
-      type:'bar',
-      data:{labels:[],datasets:[{label:'Runs',data:[],backgroundColor:varAccent()}]},
-      options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}
-    });
+    function updateCharts(list){
+      // Trend: average per class
+      const classes = Array.from(new Set(list.map(s=>s.class))).sort((a,b)=>a-b);
+      trendChart.data.labels = classes.map(c=>'Class '+c);
+      trendChart.data.datasets[0].data = classes.map(c=>{
+        const members = list.filter(s=>s.class===c);
+        if(!members.length) return 0; return Math.round(members.reduce((a,b)=>a+computeAverage(b),0)/members.length);
+      });
+      trendChart.update();
 
-    function varAccent(){return getComputedStyle(document.documentElement).getPropertyValue('--accent');}
+      // Subjects
+      const subjects = ['math','science','english'];
+      subjectChart.data.datasets[0].data = subjects.map(sub=>{
+        if(!list.length) return 0;
+        return Math.round(list.reduce((a,b)=>a+b[sub],0)/list.length);
+      });
+      subjectChart.update();
 
-    function updateCharts(data){
-      const labels = Array.from({length:data.overs},(_,i)=>"Over "+(i+1));
-      runChart.data.labels=labels;
-      runChart.data.datasets[0].data=data.teamAScores;
-      runChart.data.datasets[1].data=data.teamBScores;
-      runChart.update();
-
-      wicketChart.data.labels=labels;
-      wicketChart.data.datasets[0].data=data.teamAWickets;
-      wicketChart.data.datasets[1].data=data.teamBWickets;
-      wicketChart.update();
-
-      scorerChart.data.labels=data.topScorers.map(s=>s.name);
-      scorerChart.data.datasets[0].data=data.topScorers.map(s=>s.runs);
-      scorerChart.update();
+      // Grades
+      const buckets = [0,0,0,0];
+      list.forEach(s=>{const a=computeAverage(s); if(a>=80) buckets[0]++; else if(a>=60) buckets[1]++; else if(a>=40) buckets[2]++; else buckets[3]++;});
+      donutChart.data.datasets[0].data = buckets; donutChart.update();
     }
 
-    // UI
-    document.getElementById('loadSample').addEventListener('click',()=>{
-      matchData = sampleMatch;
-      updateSummary(matchData);
-      renderPlayers(matchData.players);
-      updateCharts(matchData);
+    // ---------- CSV Import/Export ----------
+    function parseCSV(text){
+      const rows = text.trim().split(/\r?\n/).map(r=>r.split(','));
+      const headers = rows.shift().map(h=>h.trim().toLowerCase());
+      const out = rows.map(r=>{
+        const obj = {};
+        headers.forEach((h,i)=> obj[h]=r[i] ? r[i].trim() : '');
+        // convert fields
+        return {
+          roll: obj.roll || 'R'+Math.random().toString(36).slice(2,7),
+          name: obj.name || 'Unknown',
+          class: Number(obj.class)||10,
+          math: Number(obj.math)||0,
+          science: Number(obj.science)||0,
+          english: Number(obj.english)||0,
+          attendance: Number(obj.attendance)||0
+        }
+      })
+      return out;
+    }
+
+    function exportCSV(list){
+      if(!list.length) return alert('No data');
+      const cols = ['roll','name','class','math','science','english','attendance'];
+      const lines = [cols.join(',')].concat(list.map(s=>cols.map(c=>s[c]).join(',')));
+      const blob = new Blob([lines.join('\n')],{type:'text/csv'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'students_export.csv'; a.click(); URL.revokeObjectURL(url);
+    }
+
+    // ---------- Filtering & UI ----------
+    function applyFilters(){
+      const q = document.getElementById('search').value.trim().toLowerCase();
+      const cls = document.getElementById('classFilter').value;
+      let filtered = students.slice();
+      if(cls!=='all') filtered = filtered.filter(s=>String(s.class)===cls);
+      if(q) filtered = filtered.filter(s=>s.name.toLowerCase().includes(q) || s.roll.toLowerCase().includes(q));
+      renderTable(filtered); updateKPIs(filtered); updateCharts(filtered);
+    }
+
+    document.getElementById('search').addEventListener('input',applyFilters);
+    document.getElementById('classFilter').addEventListener('change',applyFilters);
+    document.getElementById('addSample').addEventListener('click',()=>{ students = sample.slice(); applyFilters(); });
+    document.getElementById('clearData').addEventListener('click',()=>{ if(confirm('Clear all data?')){students=[];applyFilters();}});
+
+    document.getElementById('csvFile').addEventListener('change',e=>{
+      const f = e.target.files[0]; if(!f) return;
+      const reader = new FileReader(); reader.onload = ev=>{
+        try{ const parsed = parseCSV(ev.target.result); students = students.concat(parsed); applyFilters(); }catch(err){alert('Invalid CSV')}
+      }; reader.readAsText(f);
     });
 
-    document.getElementById('clearData').addEventListener('click',()=>{
-      matchData={};
-      document.getElementById('teamA_score').innerText = "-";
-      document.getElementById('teamB_score').innerText = "-";
-      document.getElementById('overs').innerText = "-";
-      document.getElementById('result').innerText = "-";
-      document.querySelector('#playerTable tbody').innerHTML="";
-      runChart.data.labels=[];runChart.data.datasets.forEach(ds=>ds.data=[]);runChart.update();
-      wicketChart.data.labels=[];wicketChart.data.datasets.forEach(ds=>ds.data=[]);wicketChart.update();
-      scorerChart.data.labels=[];scorerChart.data.datasets[0].data=[];scorerChart.update();
-    });
+    document.getElementById('exportBtn').addEventListener('click',()=>exportCSV(students));
+
+    // Load initial sample
+    students = sample.slice(); applyFilters();
+
   </script>
 </body>
 </html>
