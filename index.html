@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Cricket Match Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--muted:#94a3b8;--accent:#facc15;--glass:rgba(255,255,255,0.03)}
+    *{box-sizing:border-box}
+    body{font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:0;background:linear-gradient(180deg,#071428 0%, #071b2b 100%);color:#e6eef8}
+    .container{max-width:1200px;margin:28px auto;padding:20px}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    .controls{display:flex;gap:10px;flex-wrap:wrap}
+    .card{background:var(--card);padding:14px;border-radius:12px;box-shadow:0 6px 20px rgba(2,6,23,0.6);}
+    .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+    .col-4{grid-column:span 4}
+    .col-6{grid-column:span 6}
+    .col-8{grid-column:span 8}
+    .col-12{grid-column:span 12}
+    .small{font-size:13px;color:var(--muted)}
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{padding:8px;text-align:left;border-bottom:1px solid rgba(255,255,255,0.03);font-size:13px}
+    footer{margin-top:18px;color:var(--muted);font-size:13px}
+    @media (max-width:900px){.col-4,.col-6,.col-8{grid-column:span 12}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Cricket Match Dashboard</h1>
+        <div class="small">Live overview of team scores, wickets & player stats</div>
+      </div>
+      <div class="controls">
+        <button id="loadSample">Load Sample Match</button>
+        <button id="clearData">Clear</button>
+      </div>
+    </header>
+
+    <section class="grid">
+      <div class="card col-4">
+        <div class="small">Match Summary</div>
+        <div style="margin-top:12px">
+          <p><b>Team A:</b> <span id="teamA_score">-</span></p>
+          <p><b>Team B:</b> <span id="teamB_score">-</span></p>
+          <p><b>Overs:</b> <span id="overs">-</span></p>
+          <p><b>Result:</b> <span id="result">-</span></p>
+        </div>
+      </div>
+
+      <div class="card col-8">
+        <div class="small">Run Progression (Overs)</div>
+        <canvas id="runChart" height="120"></canvas>
+      </div>
+
+      <div class="card col-6">
+        <div class="small">Wickets per Over</div>
+        <canvas id="wicketChart" height="220"></canvas>
+      </div>
+
+      <div class="card col-6">
+        <div class="small">Top Scorers</div>
+        <canvas id="scorerChart" height="220"></canvas>
+      </div>
+
+      <div class="card col-12">
+        <div class="small">Player Statistics</div>
+        <div style="overflow:auto;margin-top:8px;max-height:360px">
+          <table id="playerTable">
+            <thead>
+              <tr><th>Player</th><th>Team</th><th>Runs</th><th>Balls</th><th>Fours</th><th>Sixes</th><th>Strike Rate</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <footer>Cricket Match Dashboard - Interactive statistics for analysis</footer>
+  </div>
+
+  <script>
+    let matchData = {};
+
+    const sampleMatch = {
+      teamA:"India", teamB:"Australia", overs:20,
+      teamAScores:[6,12,25,35,50,62,74,90,105,120,130,145,150,160,165,175,182,190,198,205],
+      teamBScores:[5,15,30,40,55,68,82,97,112,125,138,152,167,175,183,190,197,202,210,215],
+      teamAWickets:[0,1,1,0,0,1,0,1,0,0,1,0,0,0,1,0,0,0,1,0],
+      teamBWickets:[0,0,1,0,1,0,1,0,0,1,0,0,1,0,0,1,0,0,0,1],
+      topScorers:[{name:"Virat Kohli",runs:78},{name:"Rohit Sharma",runs:54},{name:"Steve Smith",runs:65},{name:"David Warner",runs:70}],
+      players:[
+        {name:"Virat Kohli",team:"India",runs:78,balls:55,fours:6,sixes:2},
+        {name:"Rohit Sharma",team:"India",runs:54,balls:40,fours:4,sixes:3},
+        {name:"KL Rahul",team:"India",runs:30,balls:20,fours:3,sixes:1},
+        {name:"Steve Smith",team:"Australia",runs:65,balls:45,fours:5,sixes:2},
+        {name:"David Warner",team:"Australia",runs:70,balls:50,fours:8,sixes:1},
+        {name:"Maxwell",team:"Australia",runs:20,balls:15,fours:2,sixes:0}
+      ],
+      result:"Australia won by 5 runs"
+    };
+
+    // Compute strike rate
+    function computeSR(runs,balls){return (balls?((runs/balls)*100).toFixed(1):"0.0");}
+
+    // KPIs
+    function updateSummary(data){
+      document.getElementById('teamA_score').innerText = data.teamA+" - "+data.teamAScores[data.overs-1]+"/"+data.teamAWickets.reduce((a,b)=>a+b,0);
+      document.getElementById('teamB_score').innerText = data.teamB+" - "+data.teamBScores[data.overs-1]+"/"+data.teamBWickets.reduce((a,b)=>a+b,0);
+      document.getElementById('overs').innerText = data.overs;
+      document.getElementById('result').innerText = data.result;
+    }
+
+    // Table
+    function renderPlayers(players){
+      const tbody = document.querySelector('#playerTable tbody'); tbody.innerHTML="";
+      players.forEach(p=>{
+        const tr=document.createElement('tr');
+        tr.innerHTML = `<td>${p.name}</td><td>${p.team}</td><td>${p.runs}</td><td>${p.balls}</td><td>${p.fours}</td><td>${p.sixes}</td><td>${computeSR(p.runs,p.balls)}</td>`;
+        tbody.appendChild(tr);
+      })
+    }
+
+    // Charts
+    let runChart = new Chart(document.getElementById('runChart'),{
+      type:'line',
+      data:{labels:[],datasets:[{label:'Team A',data:[],borderColor:'#3b82f6',fill:false},{label:'Team B',data:[],borderColor:'#ef4444',fill:false}]},
+      options:{responsive:true,plugins:{legend:{position:'bottom'}},scales:{y:{beginAtZero:true}}}
+    });
+
+    let wicketChart = new Chart(document.getElementById('wicketChart'),{
+      type:'bar',
+      data:{labels:[],datasets:[{label:'Team A Wickets',data:[],backgroundColor:'#3b82f6'},{label:'Team B Wickets',data:[],backgroundColor:'#ef4444'}]},
+      options:{responsive:true,plugins:{legend:{position:'bottom'}},scales:{y:{beginAtZero:true}}}
+    });
+
+    let scorerChart = new Chart(document.getElementById('scorerChart'),{
+      type:'bar',
+      data:{labels:[],datasets:[{label:'Runs',data:[],backgroundColor:varAccent()}]},
+      options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}
+    });
+
+    function varAccent(){return getComputedStyle(document.documentElement).getPropertyValue('--accent');}
+
+    function updateCharts(data){
+      const labels = Array.from({length:data.overs},(_,i)=>"Over "+(i+1));
+      runChart.data.labels=labels;
+      runChart.data.datasets[0].data=data.teamAScores;
+      runChart.data.datasets[1].data=data.teamBScores;
+      runChart.update();
+
+      wicketChart.data.labels=labels;
+      wicketChart.data.datasets[0].data=data.teamAWickets;
+      wicketChart.data.datasets[1].data=data.teamBWickets;
+      wicketChart.update();
+
+      scorerChart.data.labels=data.topScorers.map(s=>s.name);
+      scorerChart.data.datasets[0].data=data.topScorers.map(s=>s.runs);
+      scorerChart.update();
+    }
+
+    // UI
+    document.getElementById('loadSample').addEventListener('click',()=>{
+      matchData = sampleMatch;
+      updateSummary(matchData);
+      renderPlayers(matchData.players);
+      updateCharts(matchData);
+    });
+
+    document.getElementById('clearData').addEventListener('click',()=>{
+      matchData={};
+      document.getElementById('teamA_score').innerText = "-";
+      document.getElementById('teamB_score').innerText = "-";
+      document.getElementById('overs').innerText = "-";
+      document.getElementById('result').innerText = "-";
+      document.querySelector('#playerTable tbody').innerHTML="";
+      runChart.data.labels=[];runChart.data.datasets.forEach(ds=>ds.data=[]);runChart.update();
+      wicketChart.data.labels=[];wicketChart.data.datasets.forEach(ds=>ds.data=[]);wicketChart.update();
+      scorerChart.data.labels=[];scorerChart.data.datasets[0].data=[];scorerChart.update();
+    });
+  </script>
+</body>
+</html>
